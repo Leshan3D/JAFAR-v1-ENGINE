@@ -1,10 +1,14 @@
-# Jafar Engine
+# JAFAR Engine
 
-The JAFAR Intelligence Pipeline — end-to-end market intelligence, signals, execution rails (human-in-the-loop), and observability for trading workflows.
+JAFAR Engine analyzes market data, generates trade signals, and submits crypto trade proposals for human approval. Its name was inspired by BlackRock’s Aladdin.
 
 ## Overview
 
-Jafar Engine ingests multi-source market data, computes factor-based signals, applies a Kronos forecast layer as a gate/size modifier, surfaces candidates via discovery, tracks momentum fades, and turns actionable crypto signals into human-approved trade proposals. Runs as a long-lived service (hourly full runs, 15-min light refreshes), exposes a Flask dashboard, and integrates with Telegram for alerts/commands.
+JAFAR Engine ingests multi-source market data, computes factor-based signals, applies a Kronos forecast layer as a gate/size modifier, surfaces candidates via discovery, tracks momentum fades, and turns actionable crypto signals into human-approved trade proposals. Runs as a long-lived service (hourly full runs, 15-min light refreshes), exposes a Flask dashboard, and integrates with Telegram for alerts/commands.
+
+## Pull requests
+
+Start each feature branch from the latest `main` and open its pull request against `main`. Once merged, the change becomes part of the default version of JAFAR Engine.
 
 ## Architecture
 
@@ -27,7 +31,7 @@ Jafar Engine ingests multi-source market data, computes factor-based signals, ap
 
 ### Commands
 ```bash
-cd JAFAR-ENGINE
+cd JAFAR-v1-ENGINE
 
 # Full data layer run (auto-runs Kronos at end)
 python3 build_snapshot.py
@@ -86,10 +90,10 @@ Outputs: `intelligence_brief_*.html`, logs in `service.log`.
 
 ## Links
 
-- Repo: https://github.com/JAFAR/Jafar-Engine
+- Repo: https://github.com/Leshan3D/JAFAR-v1-ENGINE
 - Service: long-polling Telegram bot; dashboard on `0.0.0.0:5000`.
 
-## Super JAFAR
+## Proposal validation and historical replay
 
 Full and light refreshes archive the observed inputs, provenance, decision,
 scoring configuration and evaluator hash in `revisions.sqlite3` in the service
