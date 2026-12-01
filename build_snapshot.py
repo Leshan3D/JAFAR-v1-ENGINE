@@ -35,6 +35,7 @@ from fetch_news import fetch_news_for_asset, source_health_summary
 from fetch_sentiment import fetch_fear_greed_index, FinBERTSentiment
 from fetch_macro import fetch_all_macro
 from fetch_polymarket import fetch_polymarket_snapshot, ASSET_QUERIES, derive_signal
+from revisions import publish, utc_now
 from signals import evaluate_snapshot, compute_freshness
 
 
@@ -391,6 +392,7 @@ def build_snapshot(asset_config, finbert=None, fear_greed=None,
     print(f"{'='*60}")
 
     snapshot = {
+        "input_sources": {},
         "snapshot_time":     datetime.now(timezone.utc).isoformat(),
         "asset":             asset,
         "label":             label,
@@ -488,6 +490,9 @@ def build_snapshot(asset_config, finbert=None, fear_greed=None,
         snapshot["price_data"]    = df[["timestamps","open","high",
                                         "low","close","volume","amount"]
                                       ].to_dict(orient="records")
+        snapshot["input_sources"]["price"] = {
+            "source": "MEXC" if _mexc else ("Binance" if asset_type == "crypto" else "yfinance"),
+            "received_at": utc_now(), "market_time": str(df["timestamps"].iloc[-1])}
         snapshot["current_price"] = float(df["close"].iloc[-1])
         snapshot["candle_interval"] = asset_config["candle_interval"]
         snapshot["candle_limit"]    = asset_config["candle_limit"]
@@ -795,6 +800,13 @@ def build_snapshot(asset_config, finbert=None, fear_greed=None,
                   f"({fresh['age_seconds']/60:.0f} min old, {flag}, "
                   f"threshold {fresh['stale_after_seconds']/60:.0f}m)")
 
+    for key, source, received in (
+        ("news_headlines", snapshot["news_sources_hit"], snapshot["news_fetched_at"]),
+        ("sentiment_counts", "FinBERT", utc_now()),
+        ("derivatives", (snapshot["derivatives"] or {}).get("venue"),
+         (snapshot["derivatives"] or {}).get("as_of"))):
+        if snapshot.get(key):
+            snapshot["input_sources"][key] = {"source": source, "received_at": received, "market_time": None}
     return snapshot
 
 
@@ -875,6 +887,7 @@ def run_full_data_layer(use_finbert=True):
             print(f"\nWARNING: FinBERT failed ({e}) — no NLP scoring")
 
     # ── Fear & Greed (crypto) ──────────────────────────────────
+    shared_sources = {}
     fear_greed = None
     try:
         fng = fetch_fear_greed_index(limit=1)
@@ -883,6 +896,8 @@ def run_full_data_layer(use_finbert=True):
             "classification": fng["classification"].iloc[0],
             "date":           str(fng["date"].iloc[0])
         }
+        shared_sources["fear_greed"] = {"source": "alternative.me", "received_at": utc_now(),
+                                        "market_time": fear_greed["date"]}
         print(f"\nFear & Greed: {fear_greed['value']} — "
               f"{fear_greed['classification']}")
     except Exception as e:
@@ -893,6 +908,7 @@ def run_full_data_layer(use_finbert=True):
     try:
         print("\nFetching FRED macro context...")
         macro_context = fetch_all_macro()
+        shared_sources["macro_context"] = {"source": "FRED", "received_at": utc_now(), "market_time": None}
         print(f"  Gold signal: {macro_context.get('gold_macro_signal')}")
         print(f"  Yield curve: {macro_context.get('yield_curve_status')} "
               f"({macro_context.get('yield_curve_spread')})")
@@ -907,6 +923,7 @@ def run_full_data_layer(use_finbert=True):
             asset_searches=ASSET_QUERIES,
             top_limit=100
         )
+        shared_sources["polymarket_signals"] = {"source": "Polymarket", "received_at": utc_now(), "market_time": None}
         total    = polymarket_data.get("total_markets_fetched", 0)
         filtered = polymarket_data.get("total_after_filter",    0)
         print(f"  {total} raw → {filtered} financial markets")
@@ -930,6 +947,7 @@ def run_full_data_layer(use_finbert=True):
             macro_context=macro_context,
             polymarket_data=polymarket_data
         )
+        snap["input_sources"].update({k: v for k, v in shared_sources.items() if snap.get(k)})
         all_snapshots.append(snap)
 
         safe  = (snap["asset"].replace("=","_").replace("/","_")
@@ -977,8 +995,7 @@ def run_full_data_layer(use_finbert=True):
         json.dump(summary, f, indent=2, default=str)
 
     # ── Signals file (actionable trades only) ─────────────────
-    with open("signals.json", "w") as f:
-        json.dump(signals, f, indent=2, default=str)
+    publish(os.getcwd(), all_snapshots, signals)
 
     # ── Final table ───────────────────────────────────────────
     print("\n" + "="*70)

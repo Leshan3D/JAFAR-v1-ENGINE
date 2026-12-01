@@ -528,7 +528,9 @@ def build_levels(action, close, atr, asset_type):
         tp1   = round(close + 2  * stop_width, 4)
         tp2   = round(close + 3  * stop_width, 4)
         bias  = "LONG"
-    elif action in ("STRONG_SELL", "SELL", "REDUCE"):
+    elif action == "REDUCE":
+        return {"bias": "TRIM_LONG", "entry": round(close, 4), "note": "Trim an existing long."}
+    elif action in ("STRONG_SELL", "SELL"):
         entry = round(close, 4)
         stop  = round(close + stop_width, 4)
         tp1   = round(close - 2  * stop_width, 4)
@@ -581,7 +583,7 @@ def _news_age_seconds(snapshot, now=None):
     return (now - fetched).total_seconds()
 
 
-def assess_data_quality(snapshot, factors_present=None):
+def assess_data_quality(snapshot, factors_present=None, now=None):
     """
     Judge whether the evidence behind a signal is good enough to trade on.
 
@@ -623,7 +625,7 @@ def assess_data_quality(snapshot, factors_present=None):
     if scope == "market_wide":
         flags.append("weak_proxy_news")
 
-    age = _news_age_seconds(snapshot)
+    age = _news_age_seconds(snapshot, now)
     if age is None:
         flags.append("news_age_unknown")
     elif age > QUALITY_MAX_NEWS_AGE_S:
@@ -659,7 +661,7 @@ def assess_data_quality(snapshot, factors_present=None):
     }
 
 
-def evaluate_snapshot(snapshot):
+def evaluate_snapshot(snapshot, *, variant="live", now=None):
     """
     Turn a single snapshot dict into an actionable signal.
     Expects the shape produced by build_snapshot() (see build_snapshot.py).
@@ -766,10 +768,10 @@ def evaluate_snapshot(snapshot):
     # 7. Kronos foundation-model forecast (isolated layer writes this block).
     # Captured for display + gating regardless of weight; only added to the
     # weighted composite when KRONOS_FACTOR_WEIGHT > 0.
-    kf = snapshot.get("kronos_forecast") or {}
+    kf = (snapshot.get("kronos_forecast") or {}) if variant in ("live", "kronos") else {}
     kronos_score = float(kf["score"]) if kf.get("score") is not None else None
     if kronos_score is not None:
-        if WEIGHTS.get("kronos"):
+        if variant == "live" and WEIGHTS.get("kronos"):
             factors.append(("kronos", WEIGHTS["kronos"], kronos_score))
         meta["kronos"] = {
             "model": kf.get("model"),
@@ -779,7 +781,7 @@ def evaluate_snapshot(snapshot):
             "pred_len": kf.get("pred_len"),
             "z": kf.get("z"),
             "score": kronos_score,
-            "weighted": bool(WEIGHTS.get("kronos")),
+            "weighted": variant == "live" and bool(WEIGHTS.get("kronos")),
         }
 
     # ── BTC context (does NOT feed the composite) ─────────────────
@@ -814,6 +816,9 @@ def evaluate_snapshot(snapshot):
         ),
     }
 
+    if variant == "momentum":
+        factors = [f for f in factors if f[0] == "momentum"]
+
     # Composite weighted score
     total = 0.0
     weight_sum = 0.0
@@ -833,7 +838,7 @@ def evaluate_snapshot(snapshot):
     # If Kronos strongly opposes the rules-based direction, temper the trade:
     # step the action toward HOLD and cut size. Agreement/neutrality = no change.
     gate = None
-    if KRONOS_GATE and kronos_score is not None:
+    if (KRONOS_GATE or variant == "kronos") and kronos_score is not None:
         side = ("LONG" if action in _LONG_ACTIONS
                 else "SHORT" if action in _SHORT_ACTIONS else None)
         if side:
@@ -864,7 +869,7 @@ def evaluate_snapshot(snapshot):
             }
             if opposes:
                 action = _DOWNGRADE[action]
-            elif directional and not significant:
+            elif directional and not significant and kf_z is not None:
                 gate["note"] = (f"opposing forecast ignored: |z|="
                                 f"{abs(kf_z):.2f} < {KRONOS_GATE_MIN_Z}")
         if gate:
@@ -897,7 +902,7 @@ def evaluate_snapshot(snapshot):
         mexc_levels["shift"] = round(shift, 4)
         mexc_levels["note"] = "futures levels shifted by MEXC basis (absolute)"
 
-    quality = assess_data_quality(snapshot, [f for f, _, _ in factors])
+    quality = assess_data_quality(snapshot, [f for f, _, _ in factors], now)
 
     return {
         "asset":      asset,
@@ -908,6 +913,8 @@ def evaluate_snapshot(snapshot):
         "factors":    [{"factor": f, "weight": w, "score": s} for f, w, s in factors],
         "factor_meta": meta,
         "data_quality": quality,
+        "news_fetched_at": snapshot.get("news_fetched_at"),
+        "candle_interval": snapshot.get("candle_interval", "1h"),
         "kronos_gate": gate,
         "btc_beta":    (snapshot.get("btc_beta") or {}).get("beta"),
         "btc_corr":    (snapshot.get("btc_beta") or {}).get("corr"),
@@ -920,7 +927,7 @@ def evaluate_snapshot(snapshot):
         # Freshness travels with the signal, recomputed at read time so a
         # snapshot that was fresh when written still reports stale later.
         **compute_freshness(snapshot.get("data_as_of"),
-                            interval=snapshot.get("candle_interval", "1h")),
+                            interval=snapshot.get("candle_interval", "1h"), now=now),
         "weights_used": {
             "factors_present": [f for f, _, _ in factors],
             "factors_missing": [

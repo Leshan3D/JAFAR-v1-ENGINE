@@ -39,3 +39,6 @@ btc_position_state.json
 btc_levels_state.json
 # one-shot MSCI watcher run artifacts
 msci_watch/
+
+revisions.sqlite3*
+.decisions.lock

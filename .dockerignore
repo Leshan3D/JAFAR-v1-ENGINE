@@ -13,3 +13,6 @@ service_state.json
 intelligence_brief*.html
 docker_test
 .hf_cache
+
+revisions.sqlite3*
+.decisions.lock

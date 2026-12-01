@@ -931,7 +931,7 @@ function propCard(p){
   return `<div class="prop-card ${p.status}">
     <div class="prop-head">
       <div class="prop-sym">${p.label||p.symbol}</div>
-      <div class="prop-side ${side}">${p.side}</div>
+      <div class="prop-side ${side}">${esc(p.intent || p.side)}</div>
     </div>
     <div class="prop-row"><span>action / score</span><span>${p.action} · ${p.composite==null?'—':(p.composite>0?'+':'')+Number(p.composite).toFixed(1)}</span></div>
     <div class="prop-row"><span>qty</span><span>${Number(p.qty).toFixed(6)}</span></div>
@@ -942,7 +942,7 @@ function propCard(p){
     <div class="prop-badge ${p.status}">${String(p.status).toUpperCase()}</div>
     <div class="prop-gate">${gate}</div>
     ${p.rationale?`<div class="prop-why">${esc(p.rationale)}</div>`:''}
-    ${exp}${actions}
+    ${exp}${esc(p.reason || "")}${actions}
   </div>`;
 }
 

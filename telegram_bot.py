@@ -572,8 +572,8 @@ def _proposal_html(p):
     entry = p.get("entry")
     score = p.get("composite")
     score_txt = f"{score:+.1f}" if isinstance(score, (int, float)) else "-"
-    head = (f"<b>{html.escape(side)}</b> · {html.escape(action)}"
-            if action.upper() != side.upper() else f"<b>{html.escape(action)}</b>")
+    head = (f"<b>{html.escape(p.get("intent") or side)}</b> · {html.escape(action)}"
+            if p.get("intent") or action.upper() != side.upper() else f"<b>{html.escape(action)}</b>")
     lines = [
         f"{asset_emoji} <b>{label}</b> · <code>{sym}</code>",
         f"{side_emoji} {head}   ·   score <b>{score_txt}</b>",

@@ -202,7 +202,8 @@ def regenerate_signals():
     """Rebuild snapshot_summary.json + signals.json from stored snapshots."""
     from signals import evaluate_snapshot
 
-    summary, sigs = [], []
+    from revisions import publish
+    snapshots, summary, sigs = [], [], []
     for path in sorted(glob.glob(os.path.join(DATA_DIR, "snapshot_*.json"))):
         base = os.path.basename(path)
         if "summary" in base:
@@ -229,11 +230,12 @@ def regenerate_signals():
                 "position_size_frac": None,
                 "error": str(e),
             }
+        snapshots.append(s)
         sc["signal"] = sig
         sigs.append(sig)
         summary.append(sc)
     _atomic_write("snapshot_summary.json", summary)
-    _atomic_write("signals.json", sigs)
+    publish(DATA_DIR, snapshots, sigs)
     return sigs
 
 
@@ -241,6 +243,7 @@ def do_light():
     import build_snapshot as bs
     from fetch_price import fetch_binance_ohlcv, fetch_stock_ohlcv
     from signals import compute_freshness
+    from revisions import utc_now
 
     print(f"\n  [service] light price refresh ({_now()})")
     refreshed, failed = 0, []
@@ -268,6 +271,10 @@ def do_light():
             snap["price_data"] = df[["timestamps", "open", "high",
                                      "low", "close", "volume",
                                      "amount"]].to_dict(orient="records")
+            sources = snap.setdefault("input_sources", {})
+            sources["price"] = {"source": "Binance" if cfg["asset_type"] == "crypto" else "yfinance",
+                                "received_at": utc_now(), "market_time": str(df["timestamps"].iloc[-1])}
+            snap.pop("kronos_forecast", None)
             snap["current_price"] = float(df["close"].iloc[-1])
             if cfg["candle_interval"] != "1d":
                 try:
@@ -297,6 +304,7 @@ def do_light():
                         deriv["open_interest_change_pct_24h"] = bs.update_oi_track(
                             asset, deriv.get("open_interest_usd"))
                         snap["derivatives"] = deriv
+                        sources["derivatives"] = {"source": deriv.get("venue"), "received_at": utc_now(), "market_time": None}
                 except Exception as e:
                     print(f"  [light] derivatives refresh failed for {asset}: {e}")
             _atomic_write(fname, snap)
@@ -308,8 +316,9 @@ def do_light():
     # between hourly full runs (best-effort; failure never blocks signals).
     if os.environ.get("KRONOS_ON_LIGHT", "1").lower() not in ("0", "false", "no"):
         bs.run_kronos_layer()
-    sigs = regenerate_signals()
     _prune_orphan_snapshots()
+    sigs = regenerate_signals()
+    plan_trades()
 
     set_state(last_light_refresh=_now(),
               **({"last_error": failed[0]} if failed else {}))

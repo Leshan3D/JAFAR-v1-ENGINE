@@ -28,6 +28,11 @@ Safety rails
 Only crypto is tradable on Binance; gold/Brent/DXY/equities stay advisory.
 """
 
+from decimal import Decimal, ROUND_DOWN
+from functools import wraps
+from revisions import decision_lock
+from signals import compute_freshness, QUALITY_MAX_NEWS_AGE_S
+
 import hashlib
 import hmac
 import json
@@ -208,21 +213,17 @@ def symbol_filters(symbol):
             _sym_cache[symbol] = {
                 "step": step,
                 "tick": float(price_f.get("tickSize", "0.01")),
-                "qty_prec": int(round(-len(str(step).rstrip("0").split(".")[-1])))
-                            if "." in str(step) else 0,
+                "qty_prec": max(0, -Decimal(str(step)).normalize().as_tuple().exponent),
             }
             return _sym_cache[symbol]
-    _sym_cache[symbol] = {"step": 0.001, "tick": 0.01, "qty_prec": 3}
-    return _sym_cache[symbol]
+    raise ValueError(f"Unknown Binance contract {symbol}")
 
 
 def _round_qty(symbol, qty):
-    try:
-        flt = symbol_filters(symbol)
-        step = flt["step"]
-        return float(int(qty / step) * step), flt["qty_prec"]
-    except Exception:
-        return round(qty, 6), 6
+    info = symbol_filters(symbol)
+    step = Decimal(str(info["step"]))
+    units = (Decimal(str(qty)) / step).to_integral_value(rounding=ROUND_DOWN)
+    return float(units * step), info["qty_prec"]
 
 
 # ── planner ─────────────────────────────────────────────────
@@ -346,14 +347,94 @@ def size_multiplier(assessment):
     return round(mult, 4)
 
 
+def intent_for(action):
+    if action == "REDUCE":
+        return "TRIM_LONG"
+    if action in ("SELL", "STRONG_SELL"):
+        return "OPEN_SHORT"
+    if action in ("BUY", "STRONG_BUY", "ACCUMULATE"):
+        return "OPEN_LONG"
+    return None
+
+
+def position_quantity(symbol):
+    if mode() == "paper":
+        return sum((1 if t["side"] == "BUY" else -1) * float(t.get("remaining_qty", t["qty"]))
+                   for t in _open_positions(load_log())
+                   if t.get("mode") == "paper" and t["symbol"] == symbol)
+    rows = _signed("GET", "/fapi/v2/positionRisk", {"symbol": symbol})
+    relevant = [row for row in rows if row["symbol"] == symbol]
+    if any(row["positionSide"] != "BOTH" for row in relevant):
+        raise ValueError("The integrated executor requires Binance one-way mode")
+    return sum(float(row["positionAmt"]) for row in relevant)
+
+
+def opposite(intent, held):
+    return (intent == "OPEN_LONG" and held < 0) or (intent == "OPEN_SHORT" and held > 0)
+
+
+def fresh(signal):
+    if not signal or not signal.get("revision"):
+        return False
+    price = compute_freshness(signal.get("data_as_of"), signal.get("candle_interval", "1h"))
+    if price["is_stale"] is not False or price["age_seconds"] < 0:
+        return False
+    if _quality_strict() and signal.get("news_fetched_at"):
+        age = compute_freshness(signal["news_fetched_at"])["age_seconds"]
+        if age is None or age > QUALITY_MAX_NEWS_AGE_S:
+            return False
+    return True
+
+
+def invalid_reason(prop, signal):
+    try:
+        if _epoch() >= datetime.fromisoformat(prop["expires_at"]).timestamp():
+            return "Approval window expired"
+    except (KeyError, TypeError, ValueError):
+        return "Unknown expiry"
+    if not prop.get("revision") or not prop.get("intent"):
+        return "Legacy proposal requires a fresh plan"
+    if prop.get("mode") != mode() or prop["symbol"] not in TRADABLE:
+        return "Trading configuration changed"
+    if not fresh(signal) or (_quality_strict() and not assess_quality(signal)["ok"]):
+        return "Latest signal is missing, stale, or ineligible"
+    if prop["action"] != signal.get("action") or prop["intent"] != intent_for(signal["action"]):
+        return "Latest signal changed to " + str(signal.get("action"))
+    return None
+
+
+def revalidate(directory, signals):
+    path = os.path.join(directory, "pending_orders.json")
+    pending = _load(path, [])
+    by_asset = {s["asset"]: s for s in signals}
+    changed = False
+    for p in pending:
+        if p["status"] == "pending":
+            reason = invalid_reason(p, by_asset.get(p["symbol"]))
+            if reason:
+                p.update(status="expired", reason=reason, resolved_at=_now())
+                changed = True
+    if changed:
+        _save(path, pending)
+    return changed
+
+
+def serialized(fn):
+    @wraps(fn)
+    def call(*args, **kwargs):
+        with decision_lock(DATA_DIR):
+            return fn(*args, **kwargs)
+    return call
+
+
+@serialized
 def plan(notify=True):
     """Turn fresh actionable crypto signals into pending proposals."""
     if mode() == "off":
         return {"planned": 0, "reason": "TRADING_MODE=off"}
 
-    expire()
-
     signals = _load(os.path.join(DATA_DIR, "signals.json"), [])
+    revalidate(DATA_DIR, signals)
     if not signals:
         return {"planned": 0, "reason": "no signals.json"}
 
@@ -361,12 +442,11 @@ def plan(notify=True):
         return {"planned": 0, "reason": "KILL_SWITCH active"}
 
     equity = account_equity()
-    if equity <= 0:
-        return {"planned": 0, "reason": "zero equity"}
 
     pending = load_pending()
     log = load_log()
-    open_n = len(_open_positions(log))
+    open_n = sum(t.get("mode") == mode() for t in _open_positions(log))
+    open_n += sum(p["status"] == "pending" and p.get("intent") != "TRIM_LONG" for p in pending)
     active_keys = {(p["symbol"], p["side"]) for p in pending
                    if p["status"] == "pending"}
 
@@ -378,11 +458,13 @@ def plan(notify=True):
             continue
         if s.get("action") not in ACTIONABLE:
             continue
-        if s.get("is_stale"):
+        if not fresh(s):
             continue
         lv = s.get("levels") or {}
         bias = lv.get("bias")
-        if bias not in ("LONG", "SHORT"):
+        intent = intent_for(s["action"])
+        trim = intent == "TRIM_LONG"
+        if bias not in ("LONG", "SHORT", "TRIM_LONG"):
             continue
         entry = lv.get("entry")
         if not entry:
@@ -391,8 +473,8 @@ def plan(notify=True):
         side = "BUY" if bias == "LONG" else "SELL"
         if (asset, side) in active_keys:
             continue
-        if open_n + len(new) >= _max_positions():
-            break
+        if not trim and open_n >= _max_positions():
+            continue
 
         # ── Evidence gate ────────────────────────────────────
         assessment = assess_quality(s)
@@ -408,16 +490,28 @@ def plan(notify=True):
         multiplier = size_multiplier(assessment)
         size_frac = float(size_frac) * multiplier
         notional = min(equity * size_frac * _leverage(), _max_notional())
+        held = position_quantity(asset)
+        if opposite(intent, held):
+            continue
+        if trim:
+            fraction = float(_env("TRADE_TRIM_FRACTION", "0.5"))
+            if not 0 < fraction <= 1:
+                raise ValueError("TRADE_TRIM_FRACTION must be in (0,1]")
+            notional = min(max(0, held) * fraction * entry, _max_notional())
         if notional <= 0:
             continue
         qty = notional / float(entry)
 
+        open_n += int(not trim)
+        active_keys.add((asset, side))
         new.append({
             "id": uuid.uuid4().hex[:12],
             "created_at": _now(),
             "expires_at": _now_plus(_ttl()),
             "status": "pending",
             "mode": mode(),
+            "intent": intent,
+            "revision": s["revision"],
             "asset": asset,
             "label": s.get("label", asset),
             "symbol": asset,
@@ -453,25 +547,9 @@ def _now_plus(seconds):
                    .isoformat(timespec="seconds")
 
 
+@serialized
 def expire():
-    """Mark pending proposals past their TTL as expired."""
-    pending = load_pending()
-    now = _epoch()
-    changed = False
-    for p in pending:
-        if p["status"] != "pending":
-            continue
-        try:
-            exp = datetime.fromisoformat(p["expires_at"]).timestamp()
-        except (KeyError, ValueError):
-            exp = 0
-        if exp and now > exp:
-            p["status"] = "expired"
-            p["resolved_at"] = _now()
-            changed = True
-    if changed:
-        _save(PENDING_FILE, pending)
-    return changed
+    return revalidate(DATA_DIR, _load(os.path.join(DATA_DIR, "signals.json"), []))
 
 
 # ── approval / execution ────────────────────────────────────
@@ -483,6 +561,7 @@ def _find(order_id):
     return None
 
 
+@serialized
 def approve(order_id, via="dashboard"):
     """Execute one approved proposal. Returns a result dict."""
     if kill_switch_on():
@@ -497,16 +576,25 @@ def approve(order_id, via="dashboard"):
         return {"ok": False, "error": "unknown order id"}
     if prop["status"] != "pending":
         return {"ok": False, "error": f"order already {prop['status']}"}
-    try:
-        if _epoch() > datetime.fromisoformat(prop["expires_at"]).timestamp():
-            prop["status"] = "expired"
-            prop["resolved_at"] = _now()
-            _save(PENDING_FILE, pending)
-            return {"ok": False, "error": "proposal expired — re-run the engine"}
-    except (KeyError, ValueError):
-        pass
+    signals = _load(os.path.join(DATA_DIR, "signals.json"), [])
+    current = next((s for s in signals if s.get("asset") == prop["symbol"]), None)
+    reason = invalid_reason(prop, current)
+    if reason:
+        prop.update(status="expired", resolved_at=_now(), reason=reason)
+        _save(PENDING_FILE, pending)
+        return {"ok": False, "error": reason}
 
     try:
+        held = position_quantity(prop["symbol"])
+        if opposite(prop["intent"], held):
+            raise ValueError("Opening this position would reduce opposite exposure")
+        if prop["intent"] == "TRIM_LONG":
+            prop["qty"] = min(prop["qty"], max(0, held))
+            if prop["qty"] <= 0:
+                raise ValueError("No long remains to trim")
+            prop["notional_usdt"] = round(prop["qty"] * prop["entry"], 2)
+        prop.update(status="executing", approved_revision=current["revision"])
+        _save(PENDING_FILE, pending)
         if m == "paper":
             result = _execute_paper(prop)
         elif m in ("testnet", "live"):
@@ -528,13 +616,27 @@ def approve(order_id, via="dashboard"):
     _save(PENDING_FILE, pending)
 
     log = load_log()
-    log.append({**_log_stub(prop), "status": "filled", "via": via,
+    trim = prop["intent"] == "TRIM_LONG"
+    if trim:
+        remaining = prop["qty"] if m == "paper" else float(result.get("executed_qty") or 0)
+        for lot in _open_positions(log):
+            if lot.get("mode") == m and lot["symbol"] == prop["symbol"] and lot["side"] == "BUY":
+                held = lot.get("remaining_qty", lot["qty"])
+                used = min(held, remaining)
+                lot["remaining_qty"] = held - used
+                if lot["remaining_qty"] <= 0:
+                    lot["closed_at"] = _now()
+                remaining -= used
+                if remaining <= 0:
+                    break
+    log.append({**_log_stub(prop), "status": "reduced" if trim else "filled", "via": via,
                 "execution": result, "closed_at": None, "pnl": None})
     _save(LOG_FILE, log)
     _confirm(prop, result, via)
     return {"ok": True, "order": prop, "execution": result}
 
 
+@serialized
 def reject(order_id, via="dashboard"):
     pending = load_pending()
     prop = next((p for p in pending if p["id"] == order_id), None)
@@ -564,6 +666,12 @@ def _execute_real(prop):
     if qty <= 0:
         raise RuntimeError("computed qty rounds to zero")
 
+    if prop["intent"] == "TRIM_LONG":
+        order = _signed("POST", "/fapi/v1/order", {
+            "symbol": symbol, "side": "SELL", "type": "MARKET", "reduceOnly": "true",
+            "quantity": f"{qty:.{prec}f}", "newOrderRespType": "RESULT"})
+        return {"paper": False, "entry_order_id": order.get("orderId"),
+                "executed_qty": order.get("executedQty"), "avg_price": order.get("avgPrice")}
     _signed("POST", "/fapi/v1/leverage",
             {"symbol": symbol, "leverage": prop["leverage"]})
 
@@ -607,7 +715,7 @@ def _execute_real(prop):
 
 def _log_stub(prop):
     return {k: prop.get(k) for k in
-            ("id", "created_at", "asset", "label", "symbol", "side", "action",
+            ("id", "intent", "revision", "approved_revision", "created_at", "asset", "label", "symbol", "side", "action",
              "composite", "size_frac", "leverage", "notional_usdt", "qty",
              "entry", "stop_loss", "take_profit_1", "take_profit_2", "mode")}
 

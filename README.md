@@ -88,3 +88,34 @@ Outputs: `intelligence_brief_*.html`, logs in `service.log`.
 
 - Repo: https://github.com/JAFAR/Jafar-Engine
 - Service: long-polling Telegram bot; dashboard on `0.0.0.0:5000`.
+
+## Super JAFAR
+
+Full and light refreshes archive the observed inputs, provenance, decision,
+scoring configuration and evaluator hash in `revisions.sqlite3` in the service
+data directory. Preserve this directory between deployments. Each proposal
+references its originating revision. Publication and approval use a shared
+Linux file lock. A changed action or ineligible signal expires the proposal.
+Old pending proposals without a revision expire during upgrade.
+
+`REDUCE` trims an existing long. Set `TRADE_TRIM_FRACTION` (default 0.5).
+Approval caps the order at remaining holdings and uses a Binance one-way
+reduce-only order. A flat or short account skips the trim.
+`SELL` and `STRONG_SELL` can propose a separate `OPEN_SHORT` operation.
+
+Replay an archived asset over a held-out UTC interval:
+
+```sh
+python3 replay.py --asset BTCUSDT --start 2026-11-01 --end 2026-12-01 \
+  --fee-bps 5 --slippage-bps 2 --delay-seconds 60
+python3 -m unittest -v test_decisions
+```
+
+Choose dates covered by your archive. Replay compares momentum, weighted rules,
+and rules with the Kronos gate using the current evaluator. Each starts flat
+with one unit of capital and at most one unlevered position. Fills use the first
+newly observed snapshot price after the delay while the signal remains valid.
+Stops and TP1 are checked at observations. Every fill incurs fees and adverse
+slippage, including the terminal close. Funding uses the previous annualized
+rate prorated over time. Missing rates contribute zero and are counted in the
+report. This simulation approximates fills between refreshes and approval timing.
