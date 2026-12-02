@@ -23,3 +23,5 @@ main{max-width:1480px}.mast{background:transparent;border:0;min-height:145px;ove
 @media(max-width:600px){.top{gap:9px;padding-inline:8px}nav{gap:10px}.brand strong{font-size:18px}.mast h1{font-size:41px}.terminal-art{margin:0;height:100px}.analyst{padding:16px}.analyst-head h2{font-size:32px}.metrics>div{padding:8px}.metrics>div:first-child{padding-left:8px}.clock{display:none}}
 
 #opencode-model-field{max-width:100%;min-width:0}#opencode-model{max-width:min(100%,28rem)}.connection [hidden]{display:none}
+
+.research-sources{margin-top:12px;font-size:.88rem}.research-sources summary{color:var(--aqua);cursor:pointer}.research-sources a[href]{color:var(--aqua);text-decoration:underline}.research-sources small{display:block}.research-sources .report-scroll{max-width:100%}

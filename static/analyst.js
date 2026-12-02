@@ -84,6 +84,74 @@
       }else{el.append(document.createTextNode(lines[i]+"\n"));}
     }
   }
+  function evidenceLink(title, url){
+    const link = document.createElement("a");
+    link.textContent = title;
+    if (url && /^https?:\/\//i.test(url)){
+      link.href = url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+    }
+    return link;
+  }
+  function researchDetails(turn, item){
+    for(const window of item.windows || []){
+      const detail = document.createElement("details"), heading = document.createElement("summary");
+      heading.textContent = "Measured market reaction · " + window.event;
+      detail.className = "research-sources";
+      detail.open = true;
+      detail.append(heading);
+      const wrap = document.createElement("div"), table = document.createElement("table");
+      wrap.className = "report-scroll";
+      const header = table.insertRow();
+      const hasEventClose = window.rows.some(row => row.event_date_close != null);
+      const columns = ["Series", "Before"];
+      if(hasEventClose)columns.push("Event-day close");
+      columns.push("After", "Move (before → after)", "Source");
+      for(const title of columns){
+        const th = document.createElement("th");
+        th.textContent = title;
+        header.append(th);
+      }
+      for(const r of window.rows){
+        const row = table.insertRow();
+        row.insertCell().textContent = r.symbol;
+        if(r.error){
+          const cell = row.insertCell();
+          cell.colSpan = columns.length - 1;
+          cell.textContent = r.error;
+          continue;
+        }
+        const points = [[r.before,r.before_end]];
+        if(hasEventClose)points.push([r.event_date_close, ""]);
+        points.push([r.after,r.after_end]);
+        for(const [value, time] of points){
+          const cell = row.insertCell();
+          cell.textContent = value == null ? "—" : value.toLocaleString(undefined,{maximumFractionDigits:6}) + (r.unit==="yield %" ? "%" : "");
+          const date = document.createElement("small");
+          date.textContent = time;
+          cell.append(date);
+        }
+        row.insertCell().textContent = r.change === null ? "—" : r.change + " " + r.change_unit;
+        row.insertCell().append(evidenceLink(r.source + " · " + r.interval,r.url));
+      }
+      wrap.append(table);detail.append(wrap);turn.append(detail);
+    }
+    if(item.references?.length){
+      const detail = document.createElement("details"), heading = document.createElement("summary");
+      detail.className = "research-sources";
+      heading.textContent = "Web sources consulted (" + item.references.length + ")";
+      detail.append(heading);
+      for(const ref of item.references){
+        const line = document.createElement("p");
+        line.append(evidenceLink("[" + ref.id + "] " + ref.title, ref.url));
+        const type = document.createElement("small");
+        type.textContent = [ref.kind, ref.publisher, ref.published].filter(Boolean).join(" · ");
+        line.append(type);detail.append(line);
+      }
+      turn.append(detail);
+    }
+  }
   provider.onchange=settings;loadModels();
   $("new-chat").onclick=()=>{session=undefined;log.replaceChildren();progress.textContent="";};
   $("ask-form").onsubmit=async event=>{
@@ -128,7 +196,9 @@
             finished=true;if(answer)richText(answer,text);
             const cite=document.createElement("small");
             cite.textContent=item.source?"Engine source · "+item.source.id+" · "+item.source.time:"No engine report available";
-            answer?.parentNode.append(cite);progress.textContent="";
+            answer?.parentNode.append(cite);
+            if(answer)researchDetails(answer.parentNode,item);
+            progress.textContent="";
           }
           if(log.scrollHeight-log.scrollTop-log.clientHeight<160)log.scrollTop=log.scrollHeight;
         }

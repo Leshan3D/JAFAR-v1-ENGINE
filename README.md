@@ -151,3 +151,11 @@ Each conversation pins the engine report, cites its ID and timestamp, and retain
 - **Terminal agent** takes a trusted, read-only executable configured before starting the dashboard. For example, set `JAFAR_CHAT_AGENT_ARGV='["/absolute/path/to/my-analyst"]'`. The executable receives JSON messages on stdin and returns its answer on stdout. Configure its provider login locally. An agent can request a research scan by returning `RUN BTCUSDT,GC=F`.
 
 The interface palette samples museum collection photographs. Faience blues come from [William the hippopotamus](https://www.metmuseum.org/art/collection/search/544227) and the [hippo goddess statuette](https://www.metmuseum.org/art/collection/search/544864). Rose accents come from the [head of Amenhotep I](https://www.metmuseum.org/art/collection/search/544453). Background and text shades are adjusted for legibility. The NVIDIA mark comes from [Simple Icons](https://github.com/simple-icons/simple-icons).
+
+### Event research in the Analyst tab
+
+Ask “What did the Fed announce on July 26, 2023, and how did the S&P 500 and two-year Treasury yield move?” The selected model can search, read an official statement, compare market observations, and answer follow-ups with the evidence from that conversation. Expand **Web sources consulted** to inspect the original links. **Measured market reaction** shows the prices or yields, observation times and source behind each change.
+
+Search works with DuckDuckGo web results and a Google News headline fallback. To use Brave Search instead, set `BRAVE_SEARCH_API_KEY` in the dashboard process environment. Public search terms go to the search service. Full-page excerpts are available for supported official sources including the Fed, Treasury, White House, ECB and EIA. Headline-only results are labeled.
+
+Event windows prefer JAFAR snapshot candles when they bracket the event. Historical fallbacks use Binance spot, Yahoo Finance and FRED. Intraday comparisons use a completed bar before the announcement and a completed bar beginning at or after it. Daily windows span the previous session through the next session after the event date. Yield changes are in basis points. One event can show timing and direction; claims about causation, investor flows or surprises need separate evidence.
