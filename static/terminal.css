@@ -5,7 +5,7 @@ nav{display:flex;align-self:stretch;gap:24px}nav a{display:grid;align-items:cent
 @media(max-width:480px){.engine{display:none}nav{gap:13px}nav a{font-size:12px}.brand{gap:5px}.brand strong{font-size:16px}.top{gap:14px}.heading,.instrument,.pad{padding:12px}.tools span{font-size:10px}.metrics strong{font-size:17px}.mast h1{font-size:35px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 
-.mast{justify-content:space-between;background:linear-gradient(105deg,#211b1b,#170f12)}.terminal-art{display:block;flex:none;max-width:32%;width:auto;height:210px;object-fit:contain;margin:10px clamp(10px,3vw,42px) 10px 0}.mast-text{min-width:0}@media(max-width:600px){.terminal-art{height:140px}.mast h1{font-size:30px}}
+.mast{justify-content:space-between;background:linear-gradient(105deg,#211b1b,#170f12)}.mast-text{min-width:0}@media(max-width:600px){.mast h1{font-size:30px}}
 
 .research{margin-bottom:16px}.research form{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .research select,.research input,.research button{background:var(--ink);border:1px solid var(--edge);color:var(--sand);padding:8px;border-radius:3px}

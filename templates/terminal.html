@@ -10,10 +10,10 @@
 <section class="mast" aria-labelledby="terminal-title">
   <div class="mast-scene">
     <div class="mast-text">
+      <p class="inscription mast-motto" lang="la" title="I say: Go, conquer, Belisarius!">Dico: Vade, vince, Belisarie!</p>
       <h1 id="terminal-title">Market <em>terminal</em></h1>
       <div class="tools"><button id="refresh">↻ &nbsp; Refresh data</button><span id="last-read" role="status">Reading snapshots…</span></div>
     </div>
-    {% if artwork %}<img class="terminal-art" src="{{ url_for('static', filename=artwork) }}" width="728" height="1092" alt="Baphomet with a flame crown and golden wings">{% endif %}
   </div>
   <nav class="art-nav" aria-label="Research shortcuts">
     <a class="art-link neon" href="#analyst"><span>Ask JAFAR</span><i aria-hidden="true"></i></a>
@@ -23,7 +23,7 @@
 <section class="metrics" aria-label="Market summary">
 <div><small>Markets tracked</small><strong id="tracked">—</strong></div><div><small>Fear &amp; Greed</small><strong id="fng">—</strong></div><div><small>Pending approvals</small><strong id="pending">—</strong></div><div><small>Execution mode</small><strong id="mode">—</strong></div>
 </section>
-<section class="analyst" id="analyst"><header class="analyst-head"><div><small>Research workspace</small><h2>Ask JAFAR</h2></div><button type="button" id="new-chat">New chat</button></header>
+<section class="analyst" id="analyst"><header class="analyst-head"><div><small class="inscription" lang="la" title="Through hardships to the stars">Per aspera ad astra</small><h2>Ask JAFAR</h2></div><button type="button" id="new-chat">New chat</button></header>
 <details class="connection" open><summary>Agent connection · <span id="provider-name">OpenCode</span></summary>
 <div><label>Provider <select id="chat-provider"><option value="opencode">Local OpenCode</option><option value="api">Model API</option><option value="agent">Terminal agent</option></select></label>
 <label id="opencode-model-field">Model <select id="opencode-model"><option value="">OpenCode default</option></select></label>
@@ -36,10 +36,18 @@
 <section id="terminal" class="desk">
 <aside class="panel"><div class="heading"><h2>Watchlist</h2></div>
 <div class="labels"><span>Market</span><span>Price</span></div><div id="markets"></div></aside>
+<div class="chart-column">
 <article class="panel chart-panel"><header class="heading"><h2>Price action</h2><div id="ranges" class="switch" aria-label="Visible candles"><button data-limit="24" aria-pressed="false">24 bars</button><button data-limit="60" aria-pressed="true">60 bars</button></div></header>
 <div class="instrument"><div><h3 id="asset-name">Select a market</h3><small id="symbol"></small></div><div><strong id="price">—</strong><small id="asof"></small></div></div>
 <div class="plot"><canvas id="chart" role="img" aria-label="Price history"></canvas><span id="chart-empty">Waiting for price history</span></div>
-<div class="chart-foot"><span><i class="key up"></i> Rising &nbsp; <i class="key down"></i> Falling</span><span id="chart-period">—</span></div></article></section>
+<div class="chart-foot"><span><i class="key up"></i> Rising &nbsp; <i class="key down"></i> Falling</span><span id="chart-period">—</span></div></article>
+{% if artwork %}
+<figure class="portrait-plate">
+  <img src="{{ url_for('static', filename=artwork) }}" width="728" height="1092" alt="Baphomet crowned with a flame" loading="lazy">
+  <figcaption class="inscription" lang="la" title="Dissolve and coagulate"><span>Solve</span> <span>et coagula</span></figcaption>
+</figure>
+{% endif %}
+</div></section>
 <section id="intelligence" class="evidence">
 <article class="panel"><header class="heading"><h2>Signal matrix</h2><span id="action" class="tag">—</span></header><div class="pad" id="factors"></div></article>
 <article class="panel"><header class="heading"><h2>Intelligence feed</h2></header><div class="pad" id="news"></div></article></section>
@@ -53,4 +61,4 @@
 <details><summary>Sizing scenarios</summary><form id="size-form"><label>Equity <input id="scenario-equity" type="number" step="any" min="0.000001" required></label><label>Leverage × <input id="scenario-leverage" type="number" step="any" min="0.000001" required></label><button>Apply to report</button><button type="button" id="clear-sizing">Clear</button></form></details>
 <div id="research-output" aria-live="polite"></div></div></section>
 <section id="orders" class="panel"><header class="heading"><h2>Trade desk</h2><span class="small">Human approval</span></header><div id="orders-list" class="pad"></div></section>
-<footer>JAFAR Engine</footer></main></body></html>
+<footer><span>JAFAR Engine</span><span class="inscription" lang="la" title="I came, I saw, I conquered">Veni, vidi, vici.</span></footer></main></body></html>
