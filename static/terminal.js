@@ -41,18 +41,18 @@ function paintChart() {
   ctx.font="10px monospace";
   for(let i=0;i<5;i++){
     const yy=8+(bottom-8)*i/4;
-    ctx.strokeStyle="#294043";ctx.beginPath();ctx.moveTo(0,yy);ctx.lineTo(right,yy);ctx.stroke();
-    if(bars.length){ctx.fillStyle="#a4b2aa";ctx.fillText(fmt(high+pad-(high-low+2*pad)*i/4),right+6,yy+4);}
+    ctx.strokeStyle="#49383c";ctx.beginPath();ctx.moveTo(0,yy);ctx.lineTo(right,yy);ctx.stroke();
+    if(bars.length){ctx.fillStyle="#c2afa9";ctx.fillText(fmt(high+pad-(high-low+2*pad)*i/4),right+6,yy+4);}
   }
   if(!bars.length)return;
   const step=right/bars.length;
   bars.forEach((bar,i)=>{
     const x=(i+.5)*step, width=Math.max(1,step*.6);
-    ctx.fillStyle=ctx.strokeStyle=bar.close>=bar.open?"#6ed8c2":"#f38e7b";
+    ctx.fillStyle=ctx.strokeStyle=bar.close>=bar.open?"#82c89c":"#fa887d";
     ctx.beginPath();ctx.moveTo(x,y(bar.low));ctx.lineTo(x,y(bar.high));ctx.stroke();
     ctx.fillRect(x-width/2,Math.min(y(bar.open),y(bar.close)),width,Math.max(1,Math.abs(y(bar.open)-y(bar.close))));
   });
-  ctx.fillStyle="#a4b2aa";
+  ctx.fillStyle="#c2afa9";
   const stamp = b => String(b.timestamps ?? "").replace("T"," ").slice(5,16);
   ctx.fillText(stamp(bars[0]),0,h-5);
   ctx.textAlign="right";ctx.fillText(stamp(bars.at(-1)),right,h-5);
@@ -65,7 +65,7 @@ function renderMarket() {
     name.append(node("strong",item.ticker),node("small",item.label));
     const mark=node("span",item.icon || item.ticker.slice(0,2),"asset-mark");
     mark.setAttribute("aria-hidden","true");
-    btn.style.setProperty("--asset",item.brand_color || "#49bece");
+    btn.style.setProperty("--asset",item.brand_color || "#d8a6c7");
     if (item.key==="NVDA"){mark.textContent="";mark.classList.add("nvidia");}
     btn.append(mark,name,node("span",fmt(item.current_price),"num"));
     btn.setAttribute("aria-pressed",String(item.key===selected));

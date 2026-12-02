@@ -1,15 +1,25 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#0d181a"><title>JAFAR Engine · Market terminal</title>
+<meta name="theme-color" content="#100c0d"><title>JAFAR Engine · Market terminal</title>
 <link rel="stylesheet" href="{{ url_for('static',filename='terminal.css') }}"><script defer src="{{ url_for('static',filename='terminal.js') }}"></script><script defer src="{{ url_for('static',filename='research.js') }}"></script><link rel="stylesheet" href="{{ url_for('static',filename='studio.css') }}"><script defer src="{{ url_for('static',filename='analyst.js') }}"></script></head>
 <body>
 <header class="top"><div class="brand"><strong>JAFAR</strong><span class="engine">ENGINE</span></div>
 <nav aria-label="Workspace"><a href="#analyst">Analyst</a><a href="#terminal">Markets</a><a href="#research">Research</a><a href="#orders">Trade desk</a></nav>
 <div class="clock"><time id="utc">—</time> UTC</div></header>
 <main>
-<section class="mast">
-<div class="mast-text"><h1>Market terminal</h1><div class="tools"><button id="refresh">↻ &nbsp; Refresh data</button><span id="last-read" role="status">Reading snapshots…</span></div></div>
-{% if artwork %}<img class="terminal-art" src="{{ url_for('static', filename=artwork) }}" alt="User-selected horned, winged figure on a red background">{% endif %}</section>
+<section class="mast" aria-labelledby="terminal-title">
+  <div class="mast-scene">
+    <div class="mast-text">
+      <h1 id="terminal-title">Market <em>terminal</em></h1>
+      <div class="tools"><button id="refresh">↻ &nbsp; Refresh data</button><span id="last-read" role="status">Reading snapshots…</span></div>
+    </div>
+    {% if artwork %}<img class="terminal-art" src="{{ url_for('static', filename=artwork) }}" width="728" height="1092" alt="Baphomet with a flame crown and golden wings">{% endif %}
+  </div>
+  <nav class="art-nav" aria-label="Research shortcuts">
+    <a class="art-link neon" href="#analyst"><span>Ask JAFAR</span><i aria-hidden="true"></i></a>
+    <a class="art-link sigil" href="#research"><span>Run research</span><i aria-hidden="true"></i></a>
+  </nav>
+</section>
 <section class="metrics" aria-label="Market summary">
 <div><small>Markets tracked</small><strong id="tracked">—</strong></div><div><small>Fear &amp; Greed</small><strong id="fng">—</strong></div><div><small>Pending approvals</small><strong id="pending">—</strong></div><div><small>Execution mode</small><strong id="mode">—</strong></div>
 </section>
