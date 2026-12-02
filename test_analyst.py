@@ -63,3 +63,40 @@ class AnalystTests(TestCase):
     def test_remote_denied(self):
         r=self.client.post("/api/analyst",json={"question":"hi"},headers={"Origin":"https://other.example"})
         self.assertEqual(r.status_code,403)
+
+    def test_local_model_picker(self):
+        from subprocess import CompletedProcess
+        from opencode_local import _invoke
+        state = self.data/"state"
+        (state/"opencode").mkdir(parents=True)
+        save(state/"opencode/model.json", {"recent": [
+            {"providerID":"second", "modelID":"org/chat"},
+            {"providerID":"gone", "modelID":"chat"}], "private":"never return me"})
+        catalog = CompletedProcess([], 0, "first/chat\nwarning: log message\nsecond/org/chat\n", "")
+        with patch.dict(os.environ, {"XDG_STATE_HOME":str(state)}), patch(
+                "opencode_local._invoke", autospec=_invoke, return_value=catalog) as invoke:
+            self.assertEqual(self.client.get("/api/analyst/models",headers={"Origin":"https://elsewhere.test"}).status_code,403)
+            invoke.assert_not_called()
+            response = self.client.get("/api/analyst/models")
+        self.assertEqual(response.json, {"models":["first/chat","second/org/chat"],"recent":["second/org/chat"]})
+        self.assertEqual(response.headers["Cache-Control"],"no-store")
+
+    def test_cli_run_uses_selected_model_and_project(self):
+        from subprocess import CompletedProcess
+        out = CompletedProcess([], 0, '{"type":"text","part":{"text":"Hello"}}', '')
+        with patch.dict(os.environ, {"JAFAR_OPENCODE_DIR":str(self.data)}), patch(
+                "opencode_local._command",return_value="opencode"), patch(
+                "opencode_local.subprocess.run",return_value=out) as run:
+            self.assertEqual(self.ask("explain", model="provider/org/model")[1]["delta"],"Hello")
+        args = run.call_args.args[0]
+        self.assertEqual(args[args.index("--model")+1], "provider/org/model")
+        self.assertEqual(run.call_args.kwargs["cwd"],self.data)
+        self.assertEqual(json.loads(run.call_args.kwargs["input"])[-1]["content"],"explain")
+
+    def test_provider_error_is_actionable_and_private(self):
+        from subprocess import CompletedProcess
+        out = CompletedProcess([], 1, "", "401 invalid API key: secret-example")
+        with patch("opencode_local._invoke",return_value=out):
+            error = self.ask("hello")[-1]["error"]
+            self.assertIn("/connect", error)
+            self.assertNotIn("secret-example", error)

@@ -15,6 +15,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
 
+import opencode_local
 import requests
 from flask import Blueprint, Response, jsonify, request, stream_with_context
 
@@ -61,35 +62,20 @@ def provider_chunks(provider, messages, key, model):
                     if choice.get("delta",{}).get("content"):
                         yield choice["delta"]["content"]
         return
-    env = os.environ.copy()
     if provider == "opencode":
-        cmd = ["opencode","run","--format","json","--agent","jafar-analyst"]
-        if model:
-            cmd.extend(["--model",model])
-        config = json.loads(env.get("OPENCODE_CONFIG_CONTENT","{}"))
-        config.setdefault("agent",{})["jafar-analyst"] = {
-            "mode":"primary","description":"JAFAR evidence analyst","permission":{"*":"deny"}}
-        env["OPENCODE_CONFIG_CONTENT"] = json.dumps(config)
-    else:
-        cmd = json.loads(os.getenv("JAFAR_CHAT_AGENT_ARGV","[]"))
-        if not isinstance(cmd,list) or not cmd or not all(isinstance(x,str) for x in cmd):
-            raise ValueError("Set JAFAR_CHAT_AGENT_ARGV to your trusted read-only agent command.")
+        yield from opencode_local.reply(messages, model)
+        return
+    cmd = json.loads(os.getenv("JAFAR_CHAT_AGENT_ARGV","[]"))
+    if not isinstance(cmd,list) or not cmd or not all(isinstance(x,str) for x in cmd):
+        raise ValueError("Set JAFAR_CHAT_AGENT_ARGV to your trusted read-only agent command.")
     if not shutil.which(cmd[0]):
         raise ValueError(f"{provider} executable is unavailable on the dashboard PATH.")
     with tempfile.TemporaryDirectory() as cwd:
         result = subprocess.run(cmd,input=json.dumps(messages),capture_output=True,text=True,
-                                timeout=150,cwd=cwd,env=env,check=False)
+                                timeout=150,cwd=cwd,check=False)
     if result.returncode:
         raise ValueError(f"{provider} exited with code {result.returncode}. Check its local login and model.")
-    if provider == "opencode":
-        for line in result.stdout.splitlines():
-            event = json.loads(line)
-            if event.get("type")=="text":
-                yield event["part"]["text"]
-            elif event.get("type")=="error":
-                raise ValueError("OpenCode reported a provider error.")
-    else:
-        yield result.stdout.strip()
+    yield result.stdout.strip()
 
 
 def routes(data):
@@ -105,6 +91,14 @@ def routes(data):
                 or request.headers.get("Origin",request.host_url.rstrip("/")) != request.host_url.rstrip("/")
                 or any(h in request.headers for h in ("Forwarded","X-Forwarded-For","CF-Connecting-IP"))):
             return jsonify(error="Open the dashboard on localhost to connect an analyst."),403
+
+    @bp.get("/api/analyst/models")
+    def models():
+        try:
+            return jsonify(opencode_local.model_catalog()), 200, {"Cache-Control": "no-store"}
+        except (ValueError, OSError) as exc:
+            message = str(exc) if isinstance(exc, ValueError) else "Could not launch the local OpenCode executable."
+            return jsonify(error=message), 503, {"Cache-Control": "no-store"}
 
     @bp.post("/api/analyst")
     def ask():

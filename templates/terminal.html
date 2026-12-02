@@ -14,9 +14,11 @@
 <div><small>Markets tracked</small><strong id="tracked">—</strong></div><div><small>Fear &amp; Greed</small><strong id="fng">—</strong></div><div><small>Pending approvals</small><strong id="pending">—</strong></div><div><small>Execution mode</small><strong id="mode">—</strong></div>
 </section>
 <section class="analyst" id="analyst"><header class="analyst-head"><div><small>Research workspace</small><h2>Ask JAFAR</h2></div><button type="button" id="new-chat">New chat</button></header>
-<details class="connection"><summary>Agent connection · <span id="provider-name">OpenCode</span></summary>
+<details class="connection" open><summary>Agent connection · <span id="provider-name">OpenCode</span></summary>
 <div><label>Provider <select id="chat-provider"><option value="opencode">Local OpenCode</option><option value="api">Model API</option><option value="agent">Terminal agent</option></select></label>
-<label id="model-field">Model override <input id="chat-model" placeholder="Provider default"></label>
+<label id="opencode-model-field">Model <select id="opencode-model"><option value="">OpenCode default</option></select></label>
+<button type="button" id="refresh-models">Refresh models</button>
+<label id="model-field" hidden>Model override <input id="chat-model" placeholder="Provider default"></label>
 <label id="key-field" hidden>API key <input id="chat-key" type="password" autocomplete="off" placeholder="Use server key"></label></div><p id="provider-help"></p></details>
 <div id="dialogue" role="log" aria-label="Analyst conversation"></div>
 <form id="ask-form"><label for="question">Ask about the engine’s evidence</label><div><textarea id="question" rows="2" maxlength="4000" required placeholder="Run Bitcoin, gold and Brent. Which setup has the strongest evidence?"></textarea><button id="send-chat" aria-label="Send question">Send ↗</button></div></form>
