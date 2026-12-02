@@ -1,125 +1,95 @@
 # JAFAR Engine
 
-JAFAR Engine analyzes market data, generates trade signals, and submits crypto trade proposals for human approval. Its name was inspired by BlackRock’s Aladdin.
+JAFAR is a local market research and trading engine. It collects market data, scores each asset and produces a report showing what drove each signal. In the Analyst tab, you can ask a model to explain the report, look up an announcement, or measure how prices moved around it. The name was inspired by BlackRock’s Aladdin.
 
-## Overview
+## Install and open the dashboard
 
-JAFAR Engine ingests multi-source market data, computes factor-based signals, applies a Kronos forecast layer as a gate/size modifier, surfaces candidates via discovery, tracks momentum fades, and turns actionable crypto signals into human-approved trade proposals. Runs as a long-lived service (hourly full runs, 15-min light refreshes), exposes a Flask dashboard, and integrates with Telegram for alerts/commands.
+Use Git, Python 3.12 with `venv`, and an internet connection for market feeds and model downloads. These commands target Linux, including Ubuntu under WSL2 on Windows. JAFAR uses Unix file locks. A CPU is sufficient.
 
-## Pull requests
+The interactive dashboard described here is on `egyptian-terminal` while [PR #1](https://github.com/Leshan3D/JAFAR-v1-ENGINE/pull/1) is pending. Run these commands for a fresh install.
 
-Start each feature branch from the latest `main` and open its pull request against `main`. Once merged, the change becomes part of the default version of JAFAR Engine.
-
-## Architecture
-
-- **Data layer** (`build_snapshot.py`): builds per-asset snapshots from yfinance/market data, writes `snapshot_<ASSET>.json`, `snapshot_summary.json`, `signals.json`.
-- **Signals** (`signals.py`): composite scoring, action (BUY/ACCUMULATE/SELL/REDUCE/HOLD), entry/SL/TP levels, sizing. Kronos is gate-only by default (`KRONOS_FACTOR_WEIGHT=0`) — used as a gate/size modifier (never forces auto-trades).
-- **Kronos** (`kronos_layer.py`, `kronos_src/`): subprocess forecast layer in isolated venv; auto-runs on full builds and light refreshes; logs to `kronos_track.json`, outputs `forecasts.json` and per-snapshot `kronos_forecast`.
-- **Trader** (`trader.py`): human-in-the-loop execution for crypto only. Creates pending proposals; approvals via dashboard (`/api/proposals`, approve/reject) or Telegram inline buttons. Modes: `paper` (default), `testnet`, `live` (requires confirmation). Whitelist enforced (BTCUSDT/ETHUSDT/SOLUSDT/ZECUSDT).
-- **Service** (`run_service.py`): long-lived loop — full pipeline hourly, light price refresh every 15 min, alerts, Telegram bot thread. Persists `service_state.json`, `pending_orders.json`, `trade_log.json` (gitignored).
-- **Discovery** (`discover.py`): MEXC USDT-M top gainers/losers (24h), cached in `discovery.json`.
-- **Fade Tracker** (`fade_tracker.py`): tracks when top gainers lose momentum (peak >= 20% with >=15pt giveback/rollover), persists `fade_track.json`, emits per-symbol Telegram alerts with cooldowns.
-- **Dashboard** (`dashboard/app.py`): Flask UI on `:5000` (signals, proposals, state).
-- **Telegram** (`telegram_bot.py`, `alerts.py`): commands (`/status`, `/signals`, `/signal <A>`, `/price <A>`, `/news <A>`, `/discover`, `/fades`, `/positions`, `/run`, `/calendar`) and alerts with per-key cooldowns.
-- **Alerts** (`alerts.py`): Telegram delivery with recipient adoption (`/start`) and cooldown state in `alert_state.json`.
-
-## Quick Start
-
-### Prereqs
-- Python 3.14 (system). Do not use the repo’s `.venv/` (may be stale or from another OS).
-- Packages: flask, pandas, numpy, yfinance, torch (preinstalled in environment). Kronos uses its own isolated venv at `~/.venvs/trading-kronos/` (pinned pandas 2.2.2).
-
-### Commands
 ```bash
+git clone --branch egyptian-terminal https://github.com/Leshan3D/JAFAR-v1-ENGINE.git
 cd JAFAR-v1-ENGINE
-
-# Full data layer run (auto-runs Kronos at end)
-python3 build_snapshot.py
-
-# Intelligence brief (HTML)
-python3 "generate brief.py"
-
-# Print entry/exit signals from existing snapshots
-python3 signals.py
-
-# Start Flask dashboard (:5000)
-bash start_dashboard.sh
-
-# Expose public tunnel (Cloudflare quick tunnel)
-bash share_dashboard.sh  # prints https://*.trycloudflare.com
-
-# Long-lived service (Railway/Docker style)
-python3 run_service.py
-
-# Trader CLI
-python3 trader.py status
-python3 trader.py plan
-python3 trader.py list
-python3 trader.py approve <id>
-python3 trader.py reject <id>
-
-# Discovery/Fades
-python3 discover.py
-python3 fade_tracker.py scan
-python3 fade_tracker.py update
+python3.12 -m venv ../jafar-venv
+source ../jafar-venv/bin/activate
+python -m pip install --index-url https://download.pytorch.org/whl/cpu torch
+python -m pip install -r requirements.txt
+cp -n .env.example .env
+python -m flask --app dashboard run --host 127.0.0.1 --port 5001
 ```
 
-## Configuration
+Leave that terminal running and open [the local dashboard](http://127.0.0.1:5001). The first research report works without an exchange account, chat provider or API key. For later launches, activate the same environment from the checkout and repeat the Flask command.
 
-Primary config via `.env` (see `.env.example`). Key knobs:
-- `KRONOS_ENABLED` (default 1), `KRONOS_FACTOR_WEIGHT` (default 0 = gate-only), `KRONOS_PRED_LEN`, `KRONOS_GATE`, `KRONOS_GATE_THRESH`, `KRONOS_SIZE_FLOOR`, `KRONOS_PRED_LEN_BY_ASSET`
-- `TRADING_MODE` (`paper`|`testnet`|`live`|`off`), `TRADE_SYMBOLS`, `TRADE_MAX_NOTIONAL`, `TRADE_MAX_POSITIONS`, `TRADE_DAILY_LOSS_LIMIT`, `TRADE_APPROVAL_TTL_S`, `TRADE_LIVE_CONFIRM`
-- `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` (optional; adopt via `/start`)
-- `FADE_PEAK_THRESHOLD` (20.0), `FADE_GIVEBACK_MIN` (15.0), `FADE_MAX_AGE_H` (48.0)
-- `KILL_SWITCH` path to halt execution
+## Get your first report
 
-## Data & State
+1. Open **Research**, choose **NVDA** under **Run scope**, and select **Run engine**. A single asset keeps the first run small. The first scan attempts to download FinBERT, a roughly 400 MB model that scores financial headlines locally.
+2. When the status says **Run complete**, read **Ranked actionable setups** and **HOLD / watch-list**. Expand the asset to see factor weights, contributions and data quality. A HOLD is a valid result.
+3. Select **Export Markdown** to save the tables for Obsidian. Each manual run keeps its own report and log in `research_runs/<run-id>/`. The **Markets** watchlist reads the main pipeline’s snapshots, so it can still be empty after a successful manual research run.
 
-Runtime JSON files (gitignored): `snapshot_*.json`, `snapshot_summary.json`, `signals.json`, `discovery.json`, `fade_track.json`, `forecasts.json`, `kronos_track.json`, `pending_orders.json`, `trade_log.json`, `service_state.json`, `alert_state.json`. Regenerated at runtime — do not commit.
+For the same report in a terminal, activate the environment and run these commands from the checkout.
 
-Outputs: `intelligence_brief_*.html`, logs in `service.log`.
+```bash
+python research_terminal.py run BTCUSDT GC=F BZ=F > intelligence.md
+python research_terminal.py show
+```
 
-## Safety & Notes
+## Connect the Analyst
 
-- **Local venv**: `.venv/` is not used — run with the system Python pinned in the wrappers.
-- **Human-in-the-loop**: Engine never auto-fires trades; crypto proposals require explicit approval (dashboard/Telegram).
-- **Whitelist**: Only BTCUSDT/ETHUSDT/SOLUSDT/ZECUSDT tradable. Equities/commodities (GC=F/BZ=F/DX-Y.NYB/META/NVDA/AMD) remain advisory.
-- **Kill switch**: Presence of `KILL_SWITCH` file halts everything.
-- **Ephemeral analysis**: `candidate.py` writes to `candidate_runs/` (scratch) and does not touch live snapshots.
-- **Kronos isolation**: Runs as subprocess in its own venv (pandas version split) — do not import `model` from main interpreter.
+Open **Analyst → Agent connection**. Each installation uses the provider credentials of the person running it. The selected provider receives your question, conversation context and relevant research evidence. [OpenCode installation guide](https://opencode.ai/docs/)
 
-## Links
+| Connection | Setup |
+| --- | --- |
+| **Local OpenCode** | Install the OpenCode CLI and use `/connect` inside OpenCode to connect a provider. Start JAFAR as the same OS user. Choose **Refresh models** and pick a model, or type `/model` in chat. The dropdown reads locally available models and recent choices. |
+| **Model API** | Choose **Model API** and enter your own key, or set `JAFAR_CHAT_API_KEY` for the dashboard process. The default endpoint is OpenAI. For another OpenAI-compatible provider, set `JAFAR_CHAT_BASE_URL` to its API base and `JAFAR_CHAT_MODEL` to its model ID before launching Flask. |
+| **Terminal agent** | Set `JAFAR_CHAT_AGENT_ARGV` to a JSON argument list such as `["/absolute/path/to/my-analyst"]`, then restart Flask. The trusted executable receives JSON messages on stdin and writes the answer to stdout. |
 
-- Repo: https://github.com/Leshan3D/JAFAR-v1-ENGINE
-- Service: long-polling Telegram bot; dashboard on `0.0.0.0:5000`.
+Try **“Why did NVDA get that score?”** after your first run. Each conversation keeps the report ID and timestamp it started with. **New chat** picks up the latest report. You can also ask for a fresh scan in the current conversation.
 
-## Proposal validation and historical replay
+For an event study, try **“What did the Fed announce on July 26, 2023, and how did two-year Treasury yields and the S&P 500 move?”** Expand **Web sources consulted** to inspect the evidence and **Measured market reaction** to see observations, dates and units. Daily windows span the session before the event date through the following session. Treasury yield changes are in basis points. Claims about investor flows or causation need additional evidence.
 
-Full and light refreshes archive the observed inputs, provenance, decision,
-scoring configuration and evaluator hash in `revisions.sqlite3` in the service
-data directory. Preserve this directory between deployments. Each proposal
-references its originating revision. Publication and approval use a shared
-Linux file lock. A changed action or ineligible signal expires the proposal.
-Old pending proposals without a revision expire during upgrade.
+## What happens under the hood
 
-`REDUCE` trims an existing long. Set `TRADE_TRIM_FRACTION` (default 0.5).
-Approval caps the order at remaining holdings and uses a Binance one-way
-reduce-only order. A flat or short account skips the trim.
-`SELL` and `STRONG_SELL` can propose a separate `OPEN_SHORT` operation.
+| Stage | What JAFAR does |
+| --- | --- |
+| Collect | `build_snapshot.py` gathers prices, headlines, sentiment, macro data, prediction-market odds and derivatives data for instruments in `watchlist.py`. It records source health and freshness alongside the observations. |
+| Score | `signals.py` combines available factors into an action, score and trade levels. Optional Kronos forecasts can reduce conviction or move an opposing signal toward HOLD. The default forecast weight in the composite is zero. |
+| Publish | The main pipeline writes per-asset snapshots and `signals.json`. It archives observed decisions in `revisions.sqlite3` for proposal validation and historical replay. Manual research runs use isolated directories with trading disabled. |
+| Investigate | `analyst.py` gives the selected model the engine report. It can request a scan, search public sources, read supported official statements and compare completed market observations around an event. Price comparisons prefer JAFAR candles and can fall back to Binance, Yahoo Finance or FRED. |
+| Approve | In service mode, `trader.py` turns eligible crypto signals into proposals for human approval. If a refresh changes BUY to HOLD, the pending buy expires. REDUCE trims an existing long. A qualifying SELL can propose a separate short. |
 
-Replay an archived asset over a held-out UTC interval:
+## Keep the watchlist up to date
 
-```sh
-python3 replay.py --asset BTCUSDT --start 2026-11-01 --end 2026-12-01 \
+For a one-time refresh of the **Markets** view, run `python build_snapshot.py` in a second activated terminal from the checkout. For continuous updates, keep the local dashboard running and start the service in that second terminal.
+
+```bash
+source ../jafar-venv/bin/activate
+PORT=5001 TRADING_MODE=paper python run_service.py
+```
+
+The service detects the dashboard already listening on that port, runs the full pipeline at startup and then hourly, and refreshes prices and signals every 15 minutes by default. Paper mode simulates approved fills. The default execution whitelist contains BTCUSDT, ETHUSDT, SOLUSDT and ZECUSDT. Use **Trade desk** to review proposals.
+
+## Optional configuration and replay
+
+- **Storage.** By default, run from the checkout. To keep state elsewhere, set the same absolute `DATA_DIR` for the service and Flask processes before startup. Preserve the directory to retain your revision history, research reports and paper trade log.
+- **Feeds and alerts.** `FRED_API_KEY` enables the pipeline’s FRED macro series. `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` enable Telegram integration. Analyst web search uses DuckDuckGo with a Google News headline fallback, or Brave when you supply `BRAVE_SEARCH_API_KEY`. Keep personal keys in your local environment or ignored `.env` file. [Configuration example](.env.example)
+- **Kronos.** To enable forecasts, clone the upstream project into `kronos_src/`, install its requirements in a separate Python environment, and set `KRONOS_PYTHON` to that environment’s interpreter. Use `KRONOS_ENABLED=0` to skip forecasts. [Kronos source and installation](https://github.com/shiyu-coder/Kronos)
+- **Replay.** After the service has collected revisions, choose a UTC interval covered by your archive. Replay compares momentum, weighted rules and rules with the Kronos gate using simulated fills. The command below uses November 2026 as an example.
+
+```bash
+python replay.py --asset BTCUSDT --start 2026-11-01 --end 2026-12-01 \
   --fee-bps 5 --slippage-bps 2 --delay-seconds 60
-python3 -m unittest -v test_decisions
 ```
 
-Choose dates covered by your archive. Replay compares momentum, weighted rules,
-and rules with the Kronos gate using the current evaluator. Each starts flat
-with one unit of capital and at most one unlevered position. Fills use the first
-newly observed snapshot price after the delay while the signal remains valid.
-Stops and TP1 are checked at observations. Every fill incurs fees and adverse
-slippage, including the terminal close. Funding uses the previous annualized
-rate prorated over time. Missing rates contribute zero and are counted in the
-report. This simulation approximates fills between refreshes and approval timing.
+## If something looks wrong
+
+| Symptom | What to check |
+| --- | --- |
+| The dashboard opens with empty tables | Start a manual run in **Research**. To populate **Markets**, run the main pipeline or the continuous service from the same checkout. |
+| A scan fails or data looks stale | Open `research_runs/<run-id>/run.log` for a manual run. Check the failing feed, report timestamp and asset caveats. |
+| OpenCode shows a different model list | Run `opencode models` as the dashboard user. Set `JAFAR_OPENCODE_DIR` if your providers belong to another project, or `JAFAR_OPENCODE_BIN` if the executable is outside PATH. Restart Flask and select **Refresh models**. |
+| Chat or a research run is refused over a shared link | Open the dashboard through localhost on the machine running JAFAR. Chat and manual research are local operator features. |
+
+See the [pipeline notes](PIPELINE.md) for the scoring inputs and the [deployment guide](DEPLOY.md) for running a persistent service. Open feature pull requests against `main`.
+
+The dashboard palette draws on collection photographs from The Metropolitan Museum of Art. [William the hippopotamus](https://www.metmuseum.org/art/collection/search/544227) · [Taweret](https://www.metmuseum.org/art/collection/search/544864) · [Head of Amenhotep I](https://www.metmuseum.org/art/collection/search/544453) · [NVIDIA mark from Simple Icons](https://github.com/simple-icons/simple-icons)
