@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0d181a"><title>JAFAR Engine · Market terminal</title>
+<link rel="stylesheet" href="{{ url_for('static',filename='terminal.css') }}"><script defer src="{{ url_for('static',filename='terminal.js') }}"></script></head>
+<body>
+<header class="top"><div class="brand"><span class="seal" aria-hidden="true"><i></i></span><strong>JAFAR</strong><span class="engine">ENGINE</span></div>
+<nav aria-label="Workspace"><a href="#terminal">Terminal</a><a href="#intelligence">Intelligence</a><a href="#orders">Trade desk</a></nav>
+<div class="clock"><time id="utc">—</time> UTC</div></header>
+<main>
+<section class="mast"><img src="{{ url_for('static',filename='winged-relief.webp') }}" alt="Egyptian woman with outstretched eagle wings amid carved hieroglyphs">
+<div class="mast-text"><div class="glyphs" aria-hidden="true">𓂀　𓆣　𓇳　𓋹</div><h1>Market Observatory</h1><div class="tools"><button id="refresh">↻ &nbsp; Refresh data</button><span id="last-read" role="status">Reading snapshots…</span></div></div></section>
+<section class="metrics" aria-label="Market summary">
+<div><small>Markets tracked</small><strong id="tracked">—</strong></div><div><small>Fear &amp; Greed</small><strong id="fng">—</strong></div><div><small>Pending approvals</small><strong id="pending">—</strong></div><div><small>Execution mode</small><strong id="mode">—</strong></div>
+</section>
+<section id="terminal" class="desk">
+<aside class="panel"><div class="heading"><h2>Watchlist</h2><span class="orn" aria-hidden="true">✧</span></div>
+<div class="labels"><span>Market</span><span>Price</span></div><div id="markets"></div></aside>
+<article class="panel chart-panel"><header class="heading"><h2>Price action</h2><div id="ranges" class="switch" aria-label="Visible candles"><button data-limit="24" aria-pressed="false">24 bars</button><button data-limit="60" aria-pressed="true">60 bars</button></div></header>
+<div class="instrument"><div><h3 id="asset-name">Select a market</h3><small id="symbol"></small></div><div><strong id="price">—</strong><small id="asof"></small></div></div>
+<div class="plot"><canvas id="chart" role="img" aria-label="Price history"></canvas><span id="chart-empty">Waiting for price history</span></div>
+<div class="chart-foot"><span><i class="key up"></i> Rising &nbsp; <i class="key down"></i> Falling</span><span id="chart-period">—</span></div></article></section>
+<section id="intelligence" class="evidence">
+<article class="panel"><header class="heading"><h2>Signal matrix</h2><span id="action" class="tag">—</span></header><div class="pad" id="factors"></div></article>
+<article class="panel"><header class="heading"><h2>Intelligence feed</h2><span class="orn" aria-hidden="true">✧</span></header><div class="pad" id="news"></div></article></section>
+<section id="orders" class="panel"><header class="heading"><h2>Trade desk</h2><span class="small">Human approval</span></header><div id="orders-list" class="pad"></div></section>
+<footer>JAFAR Engine <span aria-hidden="true">𓂀　𓆣　𓇳　𓋹</span></footer></main></body></html>
