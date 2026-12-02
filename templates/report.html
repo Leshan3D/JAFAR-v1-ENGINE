@@ -1,0 +1,11 @@
+{% macro grid(t) %}
+<h4>{{ t.title }}</h4>
+{% if t.rows %}<div class="report-scroll" tabindex="0" aria-label="{{ t.title }}"><table><thead><tr>{% for c in t.columns %}<th scope="col">{{ c }}</th>{% endfor %}</tr></thead>
+<tbody>{% for row in t.rows %}<tr>{% for v in row %}<td>{{ v }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
+{% else %}<p class="empty">No matching assets.</p>{% endif %}{% endmacro %}
+{% if report %}<article data-report><p class="muted">Report time · {{ report.as_of }}</p>
+{% for t in report.tables %}<section data-section="{{ loop.index0 }}">{{ grid(t) }}</section>{% endfor %}
+<h4>Asset breakdowns</h4>{% for a in report.assets %}<details data-asset="{{ a.asset }}"><summary>{{ a.title }}</summary>
+{% for n in a.notes %}<p>{{ n }}</p>{% endfor %}{% for t in a.tables %}{{ grid(t) }}{% endfor %}</details>{% endfor %}
+{% if report.caveats %}<h4>Caveats</h4><ul>{% for n in report.caveats %}<li>{{ n }}</li>{% endfor %}</ul>{% endif %}</article>
+{% else %}<p class="empty">Choose a scope and run the engine to generate an intelligence report.</p>{% endif %}

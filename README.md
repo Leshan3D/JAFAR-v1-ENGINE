@@ -123,3 +123,18 @@ Stops and TP1 are checked at observations. Every fill incurs fees and adverse
 slippage, including the terminal close. Funding uses the previous annualized
 rate prorated over time. Missing rates contribute zero and are counted in the
 report. This simulation approximates fills between refreshes and approval timing.
+
+### Run intelligence locally
+
+Open the dashboard on localhost, choose a scope in **Intelligence terminal**, and select **Run engine**.
+Expand an asset to inspect its factor contributions and Kronos forecast. **Export Markdown** downloads
+the same tables for Obsidian. Before your first research run the terminal can display existing saved signals.
+Each manual run uses its own directory under `DATA_DIR/research_runs` and writes a local log.
+Research runs do not create orders or overwrite the service snapshots.
+
+From a shell, use the same research runner and optionally redirect its Markdown to your vault:
+
+```sh
+python3 research_terminal.py run BTCUSDT GC=F BZ=F > intelligence.md
+python3 research_terminal.py show
+```

@@ -6,3 +6,13 @@ nav{display:flex;align-self:stretch;gap:24px}nav a{display:grid;align-items:cent
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 
 .mast{justify-content:space-between;background:linear-gradient(105deg,#211b1b,#170f12)}.terminal-art{display:block;flex:none;max-width:32%;width:auto;height:210px;object-fit:contain;margin:10px clamp(10px,3vw,42px) 10px 0}.mast-text{min-width:0}@media(max-width:600px){.terminal-art{height:140px}.mast h1{font-size:30px}}
+
+.research{margin-bottom:16px}.research form{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.research select,.research input,.research button{background:var(--ink);border:1px solid var(--edge);color:var(--sand);padding:8px;border-radius:3px}
+.research button{color:var(--gold);border-color:var(--gold)}.research a,.research summary{color:var(--gold)}
+.research summary{cursor:pointer;padding:8px 0}.research details{border-top:1px solid var(--edge)}
+.research h4{margin:18px 0 8px}.report-scroll{overflow:auto}.report-scroll table{width:100%;border-collapse:collapse;font-size:13px}
+.report-scroll th,.report-scroll td{padding:8px 12px;text-align:left;border-bottom:1px solid var(--edge);font-variant-numeric:tabular-nums}
+.report-scroll th{background:var(--ink);color:var(--muted);white-space:nowrap}.research article{margin-top:16px}.research details p{margin:6px 0}
+
+#command-form{margin:12px 0 4px}#research-command{min-width:12em;font-family:var(--mono)}

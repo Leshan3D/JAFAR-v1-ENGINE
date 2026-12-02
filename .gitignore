@@ -42,3 +42,5 @@ msci_watch/
 
 revisions.sqlite3*
 .decisions.lock
+
+research_runs/

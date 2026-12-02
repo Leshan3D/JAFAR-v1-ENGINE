@@ -19,6 +19,10 @@ app = Flask(__name__)
 # the container (snapshots live on the mounted volume).
 SNAPSHOT_DIR = os.environ.get("DATA_DIR") or os.path.dirname(os.path.abspath(__file__))
 
+from research_terminal import UNIVERSE, routes
+
+app.register_blueprint(routes(SNAPSHOT_DIR))
+
 ASSET_META = {
     "BTCUSDT":   {"label": "Bitcoin",       "ticker": "BTC",   "color": "#F7931A", "icon": "₿"},
     "ETHUSDT":   {"label": "Ethereum",      "ticker": "ETH",   "color": "#627EEA", "icon": "Ξ"},
@@ -53,7 +57,7 @@ def load_summary():
 def index():
     artwork = next((f"terminal-art.{ext}" for ext in ("png", "jpg", "jpeg", "webp")
                     if os.path.isfile(os.path.join(app.static_folder, f"terminal-art.{ext}"))), None)
-    return render_template("terminal.html", artwork=artwork)
+    return render_template("terminal.html", artwork=artwork, universe=UNIVERSE)
 
 
 @app.route("/api/summary")

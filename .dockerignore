@@ -16,3 +16,5 @@ docker_test
 
 revisions.sqlite3*
 .decisions.lock
+
+research_runs/
