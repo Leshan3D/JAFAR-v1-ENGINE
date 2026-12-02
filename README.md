@@ -138,3 +138,14 @@ From a shell, use the same research runner and optionally redirect its Markdown 
 python3 research_terminal.py run BTCUSDT GC=F BZ=F > intelligence.md
 python3 research_terminal.py show
 ```
+
+### Ask JAFAR
+
+Open the dashboard on localhost. **Ask JAFAR → Agent connection** selects the backend. Ask “Run BTC, gold and Brent and compare the setups”, then “Why is BTC on HOLD?”.
+Each conversation pins the engine report, cites its ID and timestamp, and retains the previous report for comparisons after a new scan. **New chat** picks up the latest available evidence. The dashboard keeps up to 32 in-memory sessions and 16 recent messages per session.
+
+- **Local OpenCode** uses the installed `opencode run` command and its configured provider login. The dashboard supplies report text on stdin and selects a dedicated agent with tool permissions denied.
+- **Model API** uses a streaming OpenAI-compatible chat completions endpoint. Set `JAFAR_CHAT_BASE_URL` and `JAFAR_CHAT_MODEL` in the dashboard process environment for another provider. Supply the key in the connection panel or set `JAFAR_CHAT_API_KEY`. The selected provider receives conversation text and research evidence.
+- **Terminal agent** takes a trusted, read-only executable configured before starting the dashboard. For example, set `JAFAR_CHAT_AGENT_ARGV='["/absolute/path/to/my-analyst"]'`. The executable receives JSON messages on stdin and returns its answer on stdout. Configure its provider login locally. An agent can request a research scan by returning `RUN BTCUSDT,GC=F`.
+
+The interface palette samples museum collection photographs. Faience blues come from [William the hippopotamus](https://www.metmuseum.org/art/collection/search/544227) and the [hippo goddess statuette](https://www.metmuseum.org/art/collection/search/544864). Rose accents come from the [head of Amenhotep I](https://www.metmuseum.org/art/collection/search/544453). Background and text shades are adjusted for legibility. The NVIDIA mark comes from [Simple Icons](https://github.com/simple-icons/simple-icons).

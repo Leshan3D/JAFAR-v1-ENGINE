@@ -21,7 +21,10 @@ SNAPSHOT_DIR = os.environ.get("DATA_DIR") or os.path.dirname(os.path.abspath(__f
 
 from research_terminal import UNIVERSE, routes
 
+from analyst import routes as analyst_routes
+
 app.register_blueprint(routes(SNAPSHOT_DIR))
+app.register_blueprint(analyst_routes(SNAPSHOT_DIR))
 
 ASSET_META = {
     "BTCUSDT":   {"label": "Bitcoin",       "ticker": "BTC",   "color": "#F7931A", "icon": "₿"},

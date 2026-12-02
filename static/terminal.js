@@ -63,7 +63,11 @@ function renderMarket() {
   const markets=assets.map(item=>{
     const btn=node("button",null,"market"), name=node("span");
     name.append(node("strong",item.ticker),node("small",item.label));
-    btn.append(name,node("span",fmt(item.current_price),"num"));
+    const mark=node("span",item.icon || item.ticker.slice(0,2),"asset-mark");
+    mark.setAttribute("aria-hidden","true");
+    btn.style.setProperty("--asset",item.brand_color || "#49bece");
+    if (item.key==="NVDA"){mark.textContent="";mark.classList.add("nvidia");}
+    btn.append(mark,name,node("span",fmt(item.current_price),"num"));
     btn.setAttribute("aria-pressed",String(item.key===selected));
     btn.onclick=()=>{selected=item.key;renderMarket();byId("markets").querySelector('[aria-pressed=true]')?.focus({preventScroll:true});};
     return btn;
