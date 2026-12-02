@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0d181a"><title>JAFAR Engine · Market terminal</title>
+<link rel="stylesheet" href="{{ url_for('static',filename='terminal.css') }}"><script defer src="{{ url_for('static',filename='terminal.js') }}"></script><script defer src="{{ url_for('static',filename='research.js') }}"></script><link rel="stylesheet" href="{{ url_for('static',filename='studio.css') }}"><script defer src="{{ url_for('static',filename='analyst.js') }}"></script></head>
+<body>
+<header class="top"><div class="brand"><strong>JAFAR</strong><span class="engine">ENGINE</span></div>
+<nav aria-label="Workspace"><a href="#analyst">Analyst</a><a href="#terminal">Markets</a><a href="#research">Research</a><a href="#orders">Trade desk</a></nav>
+<div class="clock"><time id="utc">—</time> UTC</div></header>
+<main>
+<section class="mast">
+<div class="mast-text"><h1>Market terminal</h1><div class="tools"><button id="refresh">↻ &nbsp; Refresh data</button><span id="last-read" role="status">Reading snapshots…</span></div></div>
+{% if artwork %}<img class="terminal-art" src="{{ url_for('static', filename=artwork) }}" alt="User-selected horned, winged figure on a red background">{% endif %}</section>
+<section class="metrics" aria-label="Market summary">
+<div><small>Markets tracked</small><strong id="tracked">—</strong></div><div><small>Fear &amp; Greed</small><strong id="fng">—</strong></div><div><small>Pending approvals</small><strong id="pending">—</strong></div><div><small>Execution mode</small><strong id="mode">—</strong></div>
+</section>
+<section class="analyst" id="analyst"><header class="analyst-head"><div><small>Research workspace</small><h2>Ask JAFAR</h2></div><button type="button" id="new-chat">New chat</button></header>
+<details class="connection" open><summary>Agent connection · <span id="provider-name">OpenCode</span></summary>
+<div><label>Provider <select id="chat-provider"><option value="opencode">Local OpenCode</option><option value="api">Model API</option><option value="agent">Terminal agent</option></select></label>
+<label id="opencode-model-field">Model <select id="opencode-model"><option value="">OpenCode default</option></select></label>
+<button type="button" id="refresh-models">Refresh models</button>
+<label id="model-field" hidden>Model override <input id="chat-model" placeholder="Provider default"></label>
+<label id="key-field" hidden>API key <input id="chat-key" type="password" autocomplete="off" placeholder="Use server key"></label></div><p id="provider-help"></p></details>
+<div id="dialogue" role="log" aria-label="Analyst conversation"></div>
+<form id="ask-form"><label for="question">Ask about markets, news or engine evidence</label><div><textarea id="question" rows="2" maxlength="4000" required placeholder="What did the Fed announce, and how did equities and Treasury yields move?"></textarea><button id="send-chat" aria-label="Send question">Send ↗</button></div></form>
+<p id="chat-progress" role="status"></p></section>
+<section id="terminal" class="desk">
+<aside class="panel"><div class="heading"><h2>Watchlist</h2></div>
+<div class="labels"><span>Market</span><span>Price</span></div><div id="markets"></div></aside>
+<article class="panel chart-panel"><header class="heading"><h2>Price action</h2><div id="ranges" class="switch" aria-label="Visible candles"><button data-limit="24" aria-pressed="false">24 bars</button><button data-limit="60" aria-pressed="true">60 bars</button></div></header>
+<div class="instrument"><div><h3 id="asset-name">Select a market</h3><small id="symbol"></small></div><div><strong id="price">—</strong><small id="asof"></small></div></div>
+<div class="plot"><canvas id="chart" role="img" aria-label="Price history"></canvas><span id="chart-empty">Waiting for price history</span></div>
+<div class="chart-foot"><span><i class="key up"></i> Rising &nbsp; <i class="key down"></i> Falling</span><span id="chart-period">—</span></div></article></section>
+<section id="intelligence" class="evidence">
+<article class="panel"><header class="heading"><h2>Signal matrix</h2><span id="action" class="tag">—</span></header><div class="pad" id="factors"></div></article>
+<article class="panel"><header class="heading"><h2>Intelligence feed</h2></header><div class="pad" id="news"></div></article></section>
+<section id="research" class="panel research"><header class="heading"><h2>Intelligence terminal</h2><a href="/research/report?format=md" id="report-export" hidden>Export Markdown ↓</a></header>
+<div class="pad"><form id="run-form"><label for="scope">Run scope</label>
+<select id="scope"><option value="">Full watchlist</option><option value="BTCUSDT,GC=F,BZ=F">Bitcoin, gold &amp; Brent</option>{% for asset in universe %}<option>{{ asset }}</option>{% endfor %}<option value="custom">Custom symbols…</option></select>
+<input id="custom-scope" hidden aria-label="Custom symbols" placeholder="BTCUSDT, GC=F, BZ=F"><button id="run-research">Run engine</button>
+<span id="run-status" role="status"></span></form>
+<form id="command-form"><label for="research-command">Command</label><input id="research-command" autocomplete="off" placeholder="show BTCUSDT" aria-describedby="command-help"><button>Enter</button></form>
+<p class="muted" id="command-help">Commands: run [symbols], rank, watch, show [symbol], export, help</p>
+<details><summary>Sizing scenarios</summary><form id="size-form"><label>Equity <input id="scenario-equity" type="number" step="any" min="0.000001" required></label><label>Leverage × <input id="scenario-leverage" type="number" step="any" min="0.000001" required></label><button>Apply to report</button><button type="button" id="clear-sizing">Clear</button></form></details>
+<div id="research-output" aria-live="polite"></div></div></section>
+<section id="orders" class="panel"><header class="heading"><h2>Trade desk</h2><span class="small">Human approval</span></header><div id="orders-list" class="pad"></div></section>
+<footer>JAFAR Engine</footer></main></body></html>

@@ -123,3 +123,39 @@ Stops and TP1 are checked at observations. Every fill incurs fees and adverse
 slippage, including the terminal close. Funding uses the previous annualized
 rate prorated over time. Missing rates contribute zero and are counted in the
 report. This simulation approximates fills between refreshes and approval timing.
+
+### Run intelligence locally
+
+Open the dashboard on localhost, choose a scope in **Intelligence terminal**, and select **Run engine**.
+Expand an asset to inspect its factor contributions and Kronos forecast. **Export Markdown** downloads
+the same tables for Obsidian. Before your first research run the terminal can display existing saved signals.
+Each manual run uses its own directory under `DATA_DIR/research_runs` and writes a local log.
+Research runs do not create orders or overwrite the service snapshots.
+
+From a shell, use the same research runner and optionally redirect its Markdown to your vault:
+
+```sh
+python3 research_terminal.py run BTCUSDT GC=F BZ=F > intelligence.md
+python3 research_terminal.py show
+```
+
+### Ask JAFAR
+
+Open the dashboard on localhost. **Ask JAFAR → Agent connection** selects the backend. Ask “Run BTC, gold and Brent and compare the setups”, then “Why is BTC on HOLD?”.
+Each conversation pins the engine report, cites its ID and timestamp, and retains the previous report for comparisons after a new scan. **New chat** picks up the latest available evidence. The dashboard keeps up to 32 in-memory sessions and 16 recent messages per session.
+
+- **Local OpenCode** uses the installed `opencode run` command and its configured provider login. The Model menu discovers choices with `opencode models` and puts available entries from OpenCode’s local Recent list first. It starts with your most recent available model and remembers an explicit choice in this browser. Type `/model` to switch, or use **Refresh models** after connecting another provider. The dashboard supplies report text on stdin and selects a dedicated agent with tool permissions denied.
+
+  Start JAFAR as the same OS user as OpenCode. By default discovery and chat use the JAFAR checkout. Set `JAFAR_OPENCODE_DIR` to your OpenCode project path if your providers are configured in a different project, or `JAFAR_OPENCODE_BIN` to the CLI executable if it is outside the dashboard’s PATH. New installations use their own OpenCode configuration. For a new account use `/connect` inside OpenCode and refresh the menu. Model discovery only returns model IDs and recent choices over localhost. Provider access is checked by OpenCode when you send a message.
+- **Model API** uses a streaming OpenAI-compatible chat completions endpoint. Set `JAFAR_CHAT_BASE_URL` and `JAFAR_CHAT_MODEL` in the dashboard process environment for another provider. Supply the key in the connection panel or set `JAFAR_CHAT_API_KEY`. The selected provider receives conversation text and research evidence.
+- **Terminal agent** takes a trusted, read-only executable configured before starting the dashboard. For example, set `JAFAR_CHAT_AGENT_ARGV='["/absolute/path/to/my-analyst"]'`. The executable receives JSON messages on stdin and returns its answer on stdout. Configure its provider login locally. An agent can request a research scan by returning `RUN BTCUSDT,GC=F`.
+
+The interface palette samples museum collection photographs. Faience blues come from [William the hippopotamus](https://www.metmuseum.org/art/collection/search/544227) and the [hippo goddess statuette](https://www.metmuseum.org/art/collection/search/544864). Rose accents come from the [head of Amenhotep I](https://www.metmuseum.org/art/collection/search/544453). Background and text shades are adjusted for legibility. The NVIDIA mark comes from [Simple Icons](https://github.com/simple-icons/simple-icons).
+
+### Event research in the Analyst tab
+
+Ask “What did the Fed announce on July 26, 2023, and how did the S&P 500 and two-year Treasury yield move?” The selected model can search, read an official statement, compare market observations, and answer follow-ups with the evidence from that conversation. Expand **Web sources consulted** to inspect the original links. **Measured market reaction** shows the prices or yields, observation times and source behind each change.
+
+Search works with DuckDuckGo web results and a Google News headline fallback. To use Brave Search instead, set `BRAVE_SEARCH_API_KEY` in the dashboard process environment. Public search terms go to the search service. Full-page excerpts are available for supported official sources including the Fed, Treasury, White House, ECB and EIA. Headline-only results are labeled.
+
+Event windows prefer JAFAR snapshot candles when they bracket the event. Historical fallbacks use Binance spot, Yahoo Finance and FRED. Intraday comparisons use a completed bar before the announcement and a completed bar beginning at or after it. Daily windows span the previous session through the next session after the event date. Yield changes are in basis points. One event can show timing and direction; claims about causation, investor flows or surprises need separate evidence.
