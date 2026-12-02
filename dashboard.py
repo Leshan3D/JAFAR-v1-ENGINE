@@ -51,7 +51,9 @@ def load_summary():
 
 @app.route("/")
 def index():
-    return render_template("terminal.html")
+    artwork = next((f"terminal-art.{ext}" for ext in ("png", "jpg", "jpeg", "webp")
+                    if os.path.isfile(os.path.join(app.static_folder, f"terminal-art.{ext}"))), None)
+    return render_template("terminal.html", artwork=artwork)
 
 
 @app.route("/api/summary")
